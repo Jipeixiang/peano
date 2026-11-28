@@ -9,13 +9,14 @@ from .NonconservativeProduct import NonconservativeProduct
 from .VolumetricSource import VolumetricSource
 from .PointSource import PointSource
 from .InitPointWisely import InitPointWisely
+from .InitAuxiliaryVariablesPointWisely import InitAuxiliaryVariablesPointWisely
 from .AdaptivityCriterion import AdaptivityCriterion
 from .RefineErasePointwisely import RefineErasePointwisely
 from .GradientRefinement import GradientRefinement
 from . import blockstructured
 from .blockstructured import DirichletBoundaryConditions
 from .blockstructured import SommerfeldBoundaryConditions
-from .KernelVariants import Target, OutputLanguage, MemoryLayout
+from .KernelVariants import *
 from .Solver import Solver
 from .AuxiliaryVariables import AuxiliaryVariables
 from .SolverToCPPFiles import SolverToCPPFiles
