@@ -509,7 +509,7 @@ thus appreciate any citation of the original release paper
         # run through for a given phase.
         #
         for graph in (setup_simulation, time_step, plot, mesh_adaptation):
-            toolbox.blockstructured.api.ClearFaceProjections.add_clearing_tasks(graph)
+            toolbox.blockstructured.api.ClearFaceProjections.add_clearing_action_sets(graph)
 
         setup_simulation_steps = self.compiler(setup_simulation, "SetupSimulation", peano_project)
         time_step_steps        = self.compiler(time_step, "TimeStep", peano_project)

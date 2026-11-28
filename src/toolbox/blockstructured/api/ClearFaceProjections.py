@@ -19,8 +19,8 @@ class ClearFaceProjections(ActionSet):
     (::toolbox::blockstructured::clearHaloLayerAoS()). It belongs to
     toolbox.blockstructured.api.RestrictHangingFaces with averaging, which
     adds the fine data onto the coarse faces. Use
-    @ref toolbox.blockstructured.api.ClearFaceProjections.add_clearing_tasks()
-    to add the task which hosts the action set.
+    @ref toolbox.blockstructured.api.ClearFaceProjections.add_clearing_action_sets()
+    to add the action set to the tasks which restrict.
 
     """
 
@@ -91,57 +91,55 @@ class ClearFaceProjections(ActionSet):
         )
 
 
-TASK_NAME_SUFFIX = "Clear face projections"
-"""! The task which clears the faces for task T is called T's name, an underscore and this suffix """
-
-
-def add_clearing_tasks(graph: "peano4.api.taskgraph.Graph") -> list:
+def add_clearing_action_sets(graph: "peano4.api.taskgraph.Graph") -> list:
     """!
 
-    Add a task which clears the face data to each task that restricts by averaging
+    Add the clearing of the face data to each task that restricts by averaging
 
-    Every task of the graph which holds a RestrictHangingFaces action set with averaging gets
-    a task of its own (ClearFaceProjections, working on the faces) which it depends on. The
-    face data which the projection task writes are TEMPORARY, i.e. clearing and projection have to
-    share one mesh traversal. The clearing task therefore waits for the same tasks as the projection
-    task, and the projection task waits for it. Placing it earlier is not safe: if
-    a task between them is split into producer and consumer, the compiler puts clearing and projection into
-    different traversals, and the projection accumulates onto uninitialised memory (see
-    src/exahype2/api/rkfd4/adrs/0002-eigenvalue-follows-projection.md).
+    Every task of the graph which holds a RestrictHangingFaces action set with
+    averaging gets one ClearFaceProjections action set per such restriction.
+    Calling the function twice adds nothing.
+
+    ## Why the clearing is part of the projection task
+
+    The face data which the projection writes and the restriction accumulates
+    are TEMPORARY, i.e. Peano creates them at the beginning of a mesh traversal
+    and destroys them at its end. Clearing and projection hence have to share
+    one traversal. Task graph compilers keep the action sets of one task
+    together, but they do not know that two tasks which share TEMPORARY data
+    must not be separated. When the clearing was a task of its own, the
+    compilers sequential and producer-consumer* put it into a traversal of its
+    own. The restriction then accumulated onto uninitialised memory: With
+    adaptive meshes, coarse faces held NaNs, and the mesh differed from the one
+    of the compiler fusion.
+
+    The clearing acts in touchFaceFirstTime(). A compiler which orders tasks by
+    their events hence cannot let the projection task follow, within one
+    traversal, a task which acts in cell events. The history and the
+    measured costs are in
+    src/peano4/api/taskgraph/adrs/0003-clearing-the-face-projections.md.
 
     @param graph: peano4.api.taskgraph.Graph
       The graph is altered.
 
     @return [peano4.api.taskgraph.Task]
-      The tasks added.
+      The tasks which have received a clearing.
 
     """
     result = []
-    for task in list(graph.tasks):
+    for task in graph.tasks:
+        if any(isinstance(a, ClearFaceProjections) for a in task.action_sets):
+            continue
         restrictions = [
             action_set
             for action_set in task.action_sets
             if isinstance(action_set, RestrictHangingFaces) and action_set.clears_faces
         ]
-        if not restrictions:
-            continue
-        clearing = peano4.api.taskgraph.Task(
-            name=f"{task.name}_{TASK_NAME_SUFFIX}",
-            entity=peano4.api.taskgraph.Task.GridEntity.FACE,
-        )
         for restriction in restrictions:
             assert (
                 restriction.patch_overlap in task.face_data_access
             ), f"Task {task.name} restricts {restriction.patch_overlap.name} but does not declare the face data"
-            if restriction.patch_overlap not in clearing.face_data_access:
-                clearing.use_face(
-                    restriction.patch_overlap,
-                    task.face_data_access[restriction.patch_overlap],
-                )
-            clearing.add_action_set(ClearFaceProjections(restriction))
-        for dependency in task.dependencies:
-            clearing.add_dependency(dependency)
-        task.add_dependency(clearing)
-        graph.add_task(clearing)
-        result.append(clearing)
+            task.add_action_set(ClearFaceProjections(restriction))
+        if restrictions:
+            result.append(task)
     return result
