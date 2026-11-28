@@ -528,9 +528,9 @@ def _merge_tasks_sharing_temporary_data(graph: Graph) -> Graph:
     Peano creates TEMPORARY data at the beginning of a mesh traversal and destroys them at the end,
     i.e. the tasks that use them have to run in one traversal. A producer and its consumer are
     never in the same traversal, and a task which depends on a split task depends on the consumer,
-    i.e. it runs in a later traversal. The clearing of the face projections and the projection
-    onto the faces, for example, share the TEMPORARY update of the faces, and the projection accumulates onto
-    uninitialised memory if we split them (@ref src/exahype2/api/rkfd4/adrs/0002-eigenvalue-follows-projection.md).
+    i.e. it runs in a later traversal. A task which reads TEMPORARY data that a task in front of it
+    has written reads uninitialised memory if we split them
+    (@ref src/exahype2/api/rkfd4/adrs/0002-eigenvalue-follows-projection.md).
     We merge them into one task and thus one producer and one consumer.
 
     A and B are merged if B depends on A, A has no further dependents, and neither task repeats.

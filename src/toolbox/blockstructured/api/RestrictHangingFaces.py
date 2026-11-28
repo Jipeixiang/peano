@@ -33,13 +33,11 @@ class RestrictHangingFaces(ActionSet):
 
     Averaging accumulates the fine grid values within the coarse face. The
     face data have to be cleared before the projection writes them. The
-    action set does not do this itself, as it would act in
-    touchFaceFirstTime() and thus never share a mesh traversal with a
-    preceding cell task. The task graph gets a task of its own which clears
-    the faces
-    (@ref toolbox.blockstructured.api.ClearFaceProjections.add_clearing_tasks()).
-    Injection overwrites the coarse values and hence does not clear
-    anything.
+    action set does not do this itself. The task which hosts it gets a further
+    action set which clears the faces
+    (@ref toolbox.blockstructured.api.ClearFaceProjections.add_clearing_action_sets()
+    explains why it has to be the very same task). Injection overwrites the
+    coarse values and hence does not clear anything.
 
     """
 

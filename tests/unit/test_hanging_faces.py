@@ -181,18 +181,21 @@ def _projection_graph(averaging=True):
     return graph, other, update, projection, patch
 
 
-def test_clearing_task_waits_for_the_dependencies_of_the_projection_which_waits_for_it():
+def test_clearing_is_part_of_the_projection_task():
+    # The face data are TEMPORARY: Only the action sets of one task are
+    # guaranteed to share a mesh traversal
+    module = toolbox.blockstructured.api.ClearFaceProjections
     graph, other, update, projection, patch = _projection_graph()
-    [clearing] = toolbox.blockstructured.api.ClearFaceProjections.add_clearing_tasks(graph)
-    assert clearing in graph.tasks
-    assert clearing.dependencies == [update]
-    assert clearing in projection.dependencies and update in projection.dependencies
-    assert clearing.face_data == [patch]
-    assert clearing.face_data_access[patch] == peano4.api.taskgraph.Task.DataAccess.TEMPORARY
-    assert clearing.first_event == clearing.last_event == peano4.api.taskgraph.Task.TraversalEvent.FACE_FIRST
-    assert clearing.name == f"Project_{toolbox.blockstructured.api.ClearFaceProjections.TASK_NAME_SUFFIX}"
+    assert module.add_clearing_action_sets(graph) == [projection]
+    assert graph.tasks == [other, update, projection]
+    assert projection.dependencies == [update]
+    assert [type(a) for a in projection.action_sets] == [Restrict, module.ClearFaceProjections]
+    # A second call adds nothing
+    assert module.add_clearing_action_sets(graph) == []
+    assert len(projection.action_sets) == 2
 
 
-def test_injection_needs_no_clearing_task():
-    graph, *_ = _projection_graph(averaging=False)
-    assert toolbox.blockstructured.api.ClearFaceProjections.add_clearing_tasks(graph) == []
+def test_injection_needs_no_clearing():
+    graph, other, update, projection, patch = _projection_graph(averaging=False)
+    assert toolbox.blockstructured.api.ClearFaceProjections.add_clearing_action_sets(graph) == []
+    assert [type(a) for a in projection.action_sets] == [Restrict]
