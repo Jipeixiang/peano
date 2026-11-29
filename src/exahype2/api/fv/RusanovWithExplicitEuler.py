@@ -179,6 +179,7 @@ def timeStepWithRusanov3D(patchData: "::exahype2::CellData<double, double>&") ->
 ## Maximum eigenvalue over a 2d patch without halo (patchData.QIn) into patchData.maxEigenvalue
 def maxEigenvalueOverPatch2D(patchData: "::exahype2::CellData<double, double>&") -> "void":
     N = Integer("patchData.numberOfCells")
+    h = DataBlock([[0, N]], "patchData.cellSize", "tarch::la::Vector<2, double>")
     x = DataBlock([[0, N]], "patchData.cellCentre", "tarch::la::Vector<2, double>")
     maxEigenvalues = DataBlock([[0, N]], "patchData.maxEigenvalue", "double")
     input = DataBlock([[0, NumberOfUnknowns + NumberOfAuxiliaryVariables], [0, NV], [0, NV], [0, N]], "patchData.QIn")
@@ -193,6 +194,7 @@ def maxEigenvalueOverPatch2D(patchData: "::exahype2::CellData<double, double>&")
 ## Maximum eigenvalue over a 3d patch without halo (patchData.QIn) into patchData.maxEigenvalue
 def maxEigenvalueOverPatch3D(patchData: "::exahype2::CellData<double, double>&") -> "void":
     N = Integer("patchData.numberOfCells")
+    h = DataBlock([[0, N]], "patchData.cellSize", "tarch::la::Vector<3, double>")
     x = DataBlock([[0, N]], "patchData.cellCentre", "tarch::la::Vector<3, double>")
     maxEigenvalues = DataBlock([[0, N]], "patchData.maxEigenvalue", "double")
     input = DataBlock([[0, NumberOfUnknowns + NumberOfAuxiliaryVariables], [0, NV], [0, NV], [0, NV], [0, N]], "patchData.QIn")
