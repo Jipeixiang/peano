@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 import peano4.api
@@ -115,13 +117,15 @@ def test_so_solver_calls_the_second_order_kernels():
         )
     # The kernels get the primary entries and, as a second pointer, the
     # derivatives, i.e. the auxiliary variables, without any copy
+    derivatives = second_order.derivatives.argument_name
+    delta_derivatives = second_order.derivatives.delta_argument_name
     ncp = _ncp_call(second_order)
-    assert "Q, derivatives," in ncp
-    assert "deltaQ, deltaDerivatives," in ncp
+    assert f"Q, {derivatives}," in ncp
+    assert f"deltaQ, {delta_derivatives}," in ncp
     source = second_order.get_pde_term(
         "volumetricSource", stateless=True
     ).implementation
-    assert "Q, derivatives," in source
+    assert f"Q, {derivatives}," in source
     # The first-order solver passes the secondary entries behind the primary ones
     assert (
         "Q, Q + 25,"
@@ -129,16 +133,40 @@ def test_so_solver_calls_the_second_order_kernels():
     )
     assert "deltaQ, deltaQ + 25," in _ncp_call(first_order)
     # The second-order solver has no storage for the secondary result
-    assert "S,\n    Q, derivatives," in source
+    assert f"S,\n    Q, {derivatives}," in source
     assert "[58]" not in ncp + source
+
+
+def test_so_kernel_calls_use_the_argument_names_of_the_derivatives():
+    """!
+
+    The generated source and non-conservative product receive the
+    derivatives under the names which the set gives to their arguments.
+    The calls of the kernels have to use the same names.
+
+    """
+    solver = exagrype.api.FOSOCCZ4Solver("SO")
+    derivatives = solver.derivatives
+    source = solver.get_pde_term("volumetricSource", stateless=True)
+    ncp = exahype2.api.NonconservativeProduct(
+        implementation=_ncp_call(solver), stateless=True
+    )
+    for term, names in [
+        (source, [derivatives.argument_name]),
+        (ncp, [derivatives.argument_name, derivatives.delta_argument_name]),
+    ]:
+        signature = solver.signature_of(term)
+        for name in names:
+            assert re.search(rf"\b{name}\b", signature)
+            assert re.search(rf"\b{name}\b", term.implementation)
 
 
 def test_so_solver_initialises_the_evolved_unknowns_only():
     solver = exagrype.api.FOSOCCZ4Solver("SO")
     term = solver.get_pde_term("initPointWisely")
     assert "gaugeWaveEvolvedVariables(Q, x, 0.0);" in term.implementation
-    assert "derivatives" not in term.implementation
-    assert "derivatives" not in solver.signature_of(term)
+    assert solver.derivatives.argument_name not in term.implementation
+    assert solver.derivatives.argument_name not in solver.signature_of(term)
 
 
 @pytest.mark.parametrize(

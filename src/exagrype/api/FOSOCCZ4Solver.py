@@ -167,17 +167,19 @@ class FOSOCCZ4Solver(CCZ4SolverBase):
           routines which fill all 58 entries.
 
         """
-        super().__init__(name, self.Unknowns, parameters)
-        if initial_condition is None:
-            initial_condition = initialvalues.gauge_wave_evolved_variables()
-        self._check_initial_condition(initial_condition)
-        self.add_pde_term(initial_condition)
+        # Before the base class, which writes the source with the argument
+        # names of this set
         self.derivatives = exahype2.api.AuxiliaryVariables(
             "Derivatives",
             self.DerivativeUnknowns,
             mode=exahype2.api.AuxiliaryVariables.Mode.CHANGING_ON_FACES,
             data_name="DerivativeVariables",
         )
+        super().__init__(name, self.Unknowns, parameters)
+        if initial_condition is None:
+            initial_condition = initialvalues.gauge_wave_evolved_variables()
+        self._check_initial_condition(initial_condition)
+        self.add_pde_term(initial_condition)
         self.add_auxiliary_variables(self.derivatives)
 
     def advected_quantities(self) -> List[str]:
@@ -348,12 +350,18 @@ class FOSOCCZ4Solver(CCZ4SolverBase):
         return sum(cls.DerivativeUnknowns.values())
 
     def _ncp_implementation(self) -> str:
-        """! The secondary entries are the auxiliary variables"""
-        return """
+        """!
+
+        The secondary entries are the auxiliary variables. The names of their
+        pointers are the ones which the set of the derivatives gives to the
+        arguments of the generated PDE terms.
+
+        """
+        return f"""
   ::exagrype::ccz4::ncpSecondOrder(
     BTimesDeltaQ,
-    Q, derivatives,
-    deltaQ, deltaDerivatives,
+    Q, {self.derivatives.argument_name},
+    deltaQ, {self.derivatives.delta_argument_name},
     normal, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4mu
   );
 """
@@ -363,7 +371,7 @@ class FOSOCCZ4Solver(CCZ4SolverBase):
   tarch::memset(S, 0, {sum(self.Unknowns.values())} * sizeof(double));
   ::exagrype::ccz4::sourceSecondOrder(
     S,
-    Q, derivatives,
+    Q, {self.derivatives.argument_name},
     CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k2, CCZ4k3
   );
 """
