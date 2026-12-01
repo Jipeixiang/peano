@@ -14,7 +14,8 @@
 namespace {
   constexpr int Unknowns = 58;
 
-  constexpr int    CCZ4LapseType = 1;
+  constexpr exagrype::ccz4::LapseType CCZ4LapseType
+    = exagrype::ccz4::LapseType::OnePlusLog;
   constexpr double CCZ4c         = 1.0;
   constexpr double CCZ4e         = 1.0;
   constexpr double CCZ4f         = 0.75;

@@ -15,6 +15,32 @@ namespace exagrype {
   namespace ccz4 {
 
       /**
+       * Slicing condition, i.e. the equation of the lapse
+       *
+       * The lapse obeys
+       * @f$ \partial_t \alpha = -\alpha^2 g(\alpha) (K - 2 c \Theta) @f$
+       * plus its advection along the shift:
+       *
+       * - Harmonic: harmonic slicing, @f$ g = 1 @f$.
+       * - OnePlusLog: 1+log slicing, @f$ g = 2/\alpha @f$, the usual
+       *   choice for black holes, as the lapse collapses inside the horizon.
+       * - Frozen: @f$ g = 0 @f$, i.e. the lapse is only advected along the
+       *   shift. With a lapse of one and a vanishing shift, this is the
+       *   synchronous gauge.
+       *
+       * The Python solvers emit the choice as the constant CCZ4LapseType
+       * (exagrype.api.CCZ4SolverBase.LapseType, with the same names). An
+       * enumeration instead of an integer makes scripts, generated code and
+       * kernels name the slicing they use
+       * (src/exagrype/ccz4/adrs/0010-the-slicing-is-an-enumeration.md).
+       */
+      enum class LapseType {
+        Harmonic,
+        OnePlusLog,
+        Frozen
+      };
+
+      /**
        * Non-conservative product of the first-order CCZ4 formulation.
        *
        * The 58 entries of CCZ4 (see @ref page_exagrype_foccz4) are handed
@@ -58,6 +84,7 @@ namespace exagrype {
        * @param gradQ The derivative of the 25 primary entries along normal.
        * @param gradQaux The derivative of the 33 secondary entries along normal.
        * @param normal Axis along which the derivatives are given.
+       * @param CCZ4LapseType Slicing condition (@ref LapseType).
        * @param CCZ4b Integer switch: variant of the Gamma driver. 1 is the
        *   shifting shift, 0 the non-shifting shift (see below).
        * @param CCZ4s Integer switch: 1 evolves the shift (Gamma driver), 0
@@ -82,8 +109,9 @@ namespace exagrype {
        * (src/exagrype/ccz4/adrs/0002-ccz4b-selects-the-shifting-or-the-non-shifting-shift.md).
        *
        * The slicing condition is
-       * @f$ \partial_t \alpha = -\alpha^2 g(\alpha) (K - 2 c \Theta) @f$,
-       * i.e. there is no offset K0 for the trace of the extrinsic
+       * @f$ \partial_t \alpha = -\alpha^2 g(\alpha) (K - 2 c \Theta) @f$
+       * with g given by CCZ4LapseType (@ref LapseType), i.e. there is no
+       * offset K0 for the trace of the extrinsic
        * curvature, and K0 is no entry of CCZ4. The former parameters CCZ4ds
        * and CCZ4xi are fixed to one. The rationale is written down in
        * src/exagrype/ccz4/adrs/0001-ccz4-has-58-entries-and-integer-switches.md.
@@ -92,7 +120,7 @@ namespace exagrype {
       #pragma omp declare simd
       #endif
       void ncpFirstOrder(double* BgradQ, double* BgradQaux, const double* const Q, const double* const Qaux, const double* const gradQ, const double* const gradQaux, const int normal,
-        const int CCZ4LapseType,
+        const LapseType CCZ4LapseType,
         const double CCZ4c,
         const double CCZ4e,
         const double CCZ4f,
@@ -108,7 +136,7 @@ namespace exagrype {
       #pragma omp declare simd
       #endif
       void ncpSecondOrder(double* BgradQ, const double* const Q, const double* const Qaux, const double* const gradQ, const double* const gradQaux, const int normal,
-        const int CCZ4LapseType,
+        const LapseType CCZ4LapseType,
         const double CCZ4c,
         const double CCZ4e,
         const double CCZ4f,
@@ -130,7 +158,7 @@ namespace exagrype {
       #pragma omp declare simd
       #endif
       void sourceFirstOrder(double* S, double* Saux, const double* const Q, const double* const Qaux,
-        const int CCZ4LapseType,
+        const LapseType CCZ4LapseType,
         const double CCZ4c,
         const double CCZ4e,
         const double CCZ4f,
@@ -150,7 +178,7 @@ namespace exagrype {
       #pragma omp declare simd
       #endif
       void sourceSecondOrder(double* S, const double* const Q, const double* const Qaux,
-        const int CCZ4LapseType,
+        const LapseType CCZ4LapseType,
         const double CCZ4c,
         const double CCZ4e,
         const double CCZ4f,

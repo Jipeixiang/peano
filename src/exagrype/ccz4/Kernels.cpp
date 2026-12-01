@@ -1158,7 +1158,7 @@ void exagrype::ccz4::maxEigenvalue(
 //this version use alpha and phi
 template <bool SecondOrder>
 static void sourceImplementation(double* S, double* Saux, const double* const Q, const double* const Qaux,
-      const int CCZ4LapseType,
+      const exagrype::ccz4::LapseType CCZ4LapseType,
       const double CCZ4c,
       const double CCZ4e,
       const double CCZ4f,
@@ -1179,19 +1179,23 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
     // Preserve the upstream lapse floor and alpha (not log(alpha)) variables.
     const double alpha = std::fmax(1e-4,Q[16]);
 
-    // Match CCZ4PlusScalarKernels: 0 = harmonic, 1 = 1+log,
-    // all other values disable the slicing driver (advection is retained).
+    // g(alpha) of the slicing condition and its derivative (LapseType)
     double ga  = 0.0;
     double gaa = 0.0;
-    if (CCZ4LapseType == 0)
+    switch (CCZ4LapseType)
     {
-      ga = 1.0;
-    }
-    else if (CCZ4LapseType == 1)
-    {
-      const double invAlpha = 1./alpha;
-      ga  =  2. * invAlpha;
-      gaa = -ga * invAlpha;
+      case exagrype::ccz4::LapseType::Harmonic:
+        ga = 1.0;
+        break;
+      case exagrype::ccz4::LapseType::OnePlusLog:
+      {
+        const double invAlpha = 1./alpha;
+        ga  =  2. * invAlpha;
+        gaa = -ga * invAlpha;
+        break;
+      }
+      case exagrype::ccz4::LapseType::Frozen:
+        break;
     }
 
     const double g_cov[3][3] = { {Q[0], Q[1], Q[2]},
@@ -1574,7 +1578,7 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
 
 template <bool SecondOrder>
 static void ncpImplementation(double* BgradQ, double* BgradQaux, const double* const Q, const double* const Qaux, const double* const gradQ, const double* const gradQaux, const int normal,
-      const int CCZ4LapseType,
+      const exagrype::ccz4::LapseType CCZ4LapseType,
       const double CCZ4c,
       const double CCZ4e,
       const double CCZ4f,
@@ -1596,15 +1600,18 @@ static void ncpImplementation(double* BgradQ, double* BgradQaux, const double* c
     const double alpha = std::fmax(1e-4,Q[16]);
 
     const double alpha2 = alpha * alpha;
-    // Same slicing-driver mapping as source() and CCZ4PlusScalarKernels.
+    // g(alpha) of the slicing condition (LapseType), as in the source
     double ga  = 0.0;
-    if (CCZ4LapseType == 0)
+    switch (CCZ4LapseType)
     {
-      ga = 1.0;
-    }
-    else if (CCZ4LapseType == 1)
-    {
-      ga  =  2./alpha;
+      case exagrype::ccz4::LapseType::Harmonic:
+        ga = 1.0;
+        break;
+      case exagrype::ccz4::LapseType::OnePlusLog:
+        ga = 2./alpha;
+        break;
+      case exagrype::ccz4::LapseType::Frozen:
+        break;
     }
 
     double gradQin[58][3] = {0};
@@ -1975,28 +1982,60 @@ static void ncpImplementation(double* BgradQ, double* BgradQaux, const double* c
 
 
 void exagrype::ccz4::ncpFirstOrder(double* BgradQ, double* BgradQaux, const double* const Q, const double* const Qaux, const double* const gradQ, const double* const gradQaux, const int normal,
-  const int CCZ4LapseType, const double CCZ4c, const double CCZ4e, const double CCZ4f, const int CCZ4b, const int CCZ4s, const double CCZ4mu
+  const exagrype::ccz4::LapseType CCZ4LapseType,
+  const double CCZ4c,
+  const double CCZ4e,
+  const double CCZ4f,
+  const int CCZ4b,
+  const int CCZ4s,
+  const double CCZ4mu
 ) {
   ncpImplementation<false>(BgradQ, BgradQaux, Q, Qaux, gradQ, gradQaux, normal, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4mu);
 }
 
 
 void exagrype::ccz4::ncpSecondOrder(double* BgradQ, const double* const Q, const double* const Qaux, const double* const gradQ, const double* const gradQaux, const int normal,
-  const int CCZ4LapseType, const double CCZ4c, const double CCZ4e, const double CCZ4f, const int CCZ4b, const int CCZ4s, const double CCZ4mu
+  const exagrype::ccz4::LapseType CCZ4LapseType,
+  const double CCZ4c,
+  const double CCZ4e,
+  const double CCZ4f,
+  const int CCZ4b,
+  const int CCZ4s,
+  const double CCZ4mu
 ) {
   ncpImplementation<true>(BgradQ, nullptr, Q, Qaux, gradQ, gradQaux, normal, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4mu);
 }
 
 
 void exagrype::ccz4::sourceFirstOrder(double* S, double* Saux, const double* const Q, const double* const Qaux,
-  const int CCZ4LapseType, const double CCZ4c, const double CCZ4e, const double CCZ4f, const int CCZ4b, const int CCZ4s, const double CCZ4itau, const double CCZ4eta, const double CCZ4k1, const double CCZ4k2, const double CCZ4k3
+  const exagrype::ccz4::LapseType CCZ4LapseType,
+  const double CCZ4c,
+  const double CCZ4e,
+  const double CCZ4f,
+  const int CCZ4b,
+  const int CCZ4s,
+  const double CCZ4itau,
+  const double CCZ4eta,
+  const double CCZ4k1,
+  const double CCZ4k2,
+  const double CCZ4k3
 ) {
   sourceImplementation<false>(S, Saux, Q, Qaux, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k2, CCZ4k3);
 }
 
 
 void exagrype::ccz4::sourceSecondOrder(double* S, const double* const Q, const double* const Qaux,
-  const int CCZ4LapseType, const double CCZ4c, const double CCZ4e, const double CCZ4f, const int CCZ4b, const int CCZ4s, const double CCZ4itau, const double CCZ4eta, const double CCZ4k1, const double CCZ4k2, const double CCZ4k3
+  const exagrype::ccz4::LapseType CCZ4LapseType,
+  const double CCZ4c,
+  const double CCZ4e,
+  const double CCZ4f,
+  const int CCZ4b,
+  const int CCZ4s,
+  const double CCZ4itau,
+  const double CCZ4eta,
+  const double CCZ4k1,
+  const double CCZ4k2,
+  const double CCZ4k3
 ) {
   sourceImplementation<true>(S, nullptr, Q, Qaux, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k2, CCZ4k3);
 }

@@ -1,6 +1,7 @@
 import os
 import re
 
+import jinja2
 import pytest
 
 import peano4.api
@@ -11,7 +12,11 @@ import exagrype.api
 
 with open(
     os.path.join(
-        os.path.dirname(__file__), "..", "..", "src", "exagrype", "ccz4", "Kernels.h"
+        os.path.dirname(__file__),
+        "..",
+        "..",
+        "src",
+        *exagrype.api.FOCCZ4Solver.KERNELS_HEADER.split("/"),
     )
 ) as kernels_header:
     KERNELS_HEADER = kernels_header.read()
@@ -83,11 +88,12 @@ def test_initial_condition_is_added_from_outside():
 
 
 def test_parameters_override_defaults():
+    one_plus_log = exagrype.api.FOCCZ4Solver.LapseType.OnePlusLog
     solver = exagrype.api.FOCCZ4Solver(
-        "CCZ4", parameters={"CCZ4k1": 0.0, "CCZ4LapseType": 1}
+        "CCZ4", parameters={"CCZ4k1": 0.0, "CCZ4LapseType": one_plus_log}
     )
     assert solver.parameters["CCZ4k1"] == 0.0
-    assert solver.parameters["CCZ4LapseType"] == 1
+    assert solver.parameters["CCZ4LapseType"] is one_plus_log
     assert (
         solver.parameters["CCZ4GLMd"]
         == exagrype.api.FOCCZ4Solver.DefaultParameters["CCZ4GLMd"]
@@ -118,6 +124,70 @@ def test_switches_are_integers():
     assert "static constexpr int CCZ4b = 1;" in attributes
     assert "static constexpr int CCZ4s = 1;" in attributes
     assert "static constexpr double CCZ4f = 0.75;" in attributes
+
+
+def test_lapse_type_is_the_enumeration_of_the_kernels():
+    """!
+
+    The slicing is a member of LapseType, which the solver emits as a constant
+    of the C++ enumeration. The Python members carry the names of the C++
+    members, i.e. every Python member has to exist in Kernels.h.
+
+    """
+    lapse_type = exagrype.api.FOCCZ4Solver.LapseType
+    assert (
+        exagrype.api.FOCCZ4Solver.DefaultParameters["CCZ4LapseType"]
+        is lapse_type.Harmonic
+    )
+    assert "CCZ4LapseType" not in exagrype.api.FOCCZ4Solver.Switches
+
+    enumeration = re.search(
+        r"enum class LapseType \{(.*?)\};", KERNELS_HEADER, re.DOTALL
+    )
+    cpp_members = re.findall(r"\w+", enumeration.group(1))
+    assert cpp_members == [member.name for member in lapse_type]
+
+    for member in lapse_type:
+        solver = exagrype.api.FOSOCCZ4Solver("SO", parameters={"CCZ4LapseType": member})
+        attributes = "\n".join(solver._abstract_solver_attributes)
+        assert (
+            f"static constexpr {lapse_type.cpp_type()} CCZ4LapseType = "
+            f"{member.cpp_name()};" in attributes
+        )
+        assert solver._abstract_solver_header_includes == [solver.KERNELS_HEADER]
+
+
+def test_abstract_solver_header_includes_the_kernels():
+    """!
+
+    The constant CCZ4LapseType is of a type of Kernels.h, i.e. the generated
+    header has to include it, not only the implementation file.
+
+    """
+    solver = exagrype.api.FOCCZ4Solver("CCZ4")
+    solver.add_abstract_solver_header_include(solver.KERNELS_HEADER)
+    assert solver._abstract_solver_header_includes == [solver.KERNELS_HEADER]
+
+    header = (
+        jinja2.Environment(undefined=jinja2.DebugUndefined)
+        .from_string(exahype2.api.SolverToCPPFiles.TEMPLATE_ABSTRACT_HEADER_FILE)
+        .render(
+            ABSTRACT_SOLVER_HEADER_INCLUDES=solver._abstract_solver_header_includes,
+            ADDITIONAL_ATTRIBUTES="\n".join(solver._abstract_solver_attributes),
+        )
+    )
+    include = f'#include "{solver.KERNELS_HEADER}"'
+    assert header.count(include) == 1
+    assert header.index(include) < header.index("CCZ4LapseType")
+
+
+@pytest.mark.parametrize("value", [0, 1, 2, -1, 1.0, True, "OnePlusLog"])
+def test_lapse_type_rejects_anything_but_its_members(value):
+    """! In particular integers, which the parameter took before"""
+    with pytest.raises(TypeError):
+        exagrype.api.FOCCZ4Solver("CCZ4", parameters={"CCZ4LapseType": value})
+    with pytest.raises(TypeError):
+        exagrype.api.FOSOCCZ4Solver("SO", parameters={"CCZ4LapseType": value})
 
 
 @pytest.mark.parametrize("value", [1.0, 2, -1, True, "1"])

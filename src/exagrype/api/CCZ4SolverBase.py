@@ -64,8 +64,40 @@ class CCZ4SolverBase(exahype2.api.Solver):
         OnlyFinalSolution = 1
         IntermediateSteps = 2
 
+    class LapseType(enum.Enum):
+        """!
+
+        Slicing condition, i.e. the equation of the lapse
+
+        - Harmonic: harmonic slicing. This is the default.
+        - OnePlusLog: 1+log slicing, the usual choice for black holes.
+        - Frozen: the lapse is only advected along the shift. With a lapse of
+          one and a vanishing shift, this is the synchronous gauge.
+
+        The names are the ones of the C++ enumeration exagrype::ccz4::LapseType,
+        which documents the equations, and the solver emits the member as the
+        constant CCZ4LapseType of its generated class. The parameter
+        CCZ4LapseType accepts the members only, no integers, so a script
+        states which slicing it uses
+        (src/exagrype/ccz4/adrs/0010-the-slicing-is-an-enumeration.md).
+
+        """
+
+        Harmonic = enum.auto()
+        OnePlusLog = enum.auto()
+        Frozen = enum.auto()
+
+        @classmethod
+        def cpp_type(cls) -> str:
+            """! The C++ enumeration, as the generated code names it"""
+            return "::exagrype::ccz4::LapseType"
+
+        def cpp_name(self) -> str:
+            """! The member in C++, e.g. ::exagrype::ccz4::LapseType::OnePlusLog"""
+            return f"{self.cpp_type()}::{self.name}"
+
     DefaultParameters = {
-        "CCZ4LapseType": 0,
+        "CCZ4LapseType": LapseType.Harmonic,
         "CCZ4c": 1.0,
         "CCZ4e": 1.0,
         "CCZ4f": 0.75,
@@ -83,16 +115,18 @@ class CCZ4SolverBase(exahype2.api.Solver):
     """!
 
     Default values of the CCZ4 parameters, taken from the legacy ExaGRyPE
-    gauge wave setup: harmonic slicing (CCZ4LapseType=0) and a shift which
+    gauge wave setup: harmonic slicing (LapseType.Harmonic) and a shift which
     does not evolve (CCZ4s=0). The legacy black hole runs use 1+log slicing
-    (CCZ4LapseType=1) and the Gamma driver (CCZ4s=1) in its shifting shift
-    variant (CCZ4b=1, which only matters once the shift evolves). Integer
-    values become int constants of the generated solver class, all others
-    double constants.
+    (LapseType.OnePlusLog) and the Gamma driver (CCZ4s=1) in its shifting
+    shift variant (CCZ4b=1, which only matters once the shift evolves).
+    CCZ4LapseType becomes a constant of the C++ enumeration
+    exagrype::ccz4::LapseType in the generated solver class, integer values
+    become int constants, all others double constants.
 
-    The integer parameters are switches:
+    CCZ4LapseType takes a member of
+    @ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.LapseType. The integer
+    parameters are switches:
 
-    - CCZ4LapseType: 0 for harmonic slicing, 1 for 1+log slicing.
     - CCZ4b: variant of the Gamma driver, if the shift evolves. 1 is the
       shifting shift, i.e. the equations of the shift, of b and of the
       derivatives of the shift hold their advection terms. 0 is the
@@ -106,14 +140,24 @@ class CCZ4SolverBase(exahype2.api.Solver):
 
     Why there are 58 entries, why the switches are integers and why there
     are no parameters CCZ4ds and CCZ4xi is written down in
-    src/exagrype/ccz4/adrs/0001-ccz4-has-58-entries-and-integer-switches.md.
+    src/exagrype/ccz4/adrs/0001-ccz4-has-58-entries-and-integer-switches.md,
+    why the slicing condition is an enumeration in
+    src/exagrype/ccz4/adrs/0010-the-slicing-is-an-enumeration.md.
 
     """
 
-    Switches = ("CCZ4LapseType", "CCZ4b", "CCZ4s")
+    Switches = ("CCZ4b", "CCZ4s")
     """!
 
     The integer parameters which accept 0 and 1 only.
+
+    """
+
+    KERNELS_HEADER = "exagrype/ccz4/Kernels.h"
+    """!
+
+    The header of the kernels. The generated header of the solver includes
+    it, as the constant CCZ4LapseType is of the type LapseType declared there.
 
     """
 
@@ -145,12 +189,14 @@ class CCZ4SolverBase(exahype2.api.Solver):
           The subclass has to add all entries of CCZ4 that it does not evolve
           as auxiliary variables, so the entries add up to 58.
 
-        @param parameters: Dict[str, Union[int, float]]
+        @param parameters: Dict[str, Union[int, float, LapseType]]
           CCZ4 parameters that differ from DefaultParameters, e.g.
-          {"CCZ4k1": 0.0}. Keys which are not in DefaultParameters are
-          rejected, as they most likely are typos. The switches
-          (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.Switches) have
-          to be the integers 0 or 1.
+          {"CCZ4k1": 0.0, "CCZ4LapseType": FOCCZ4Solver.LapseType.OnePlusLog}.
+          Keys which are not in DefaultParameters are rejected, as they most
+          likely are typos. CCZ4LapseType has to be a member of
+          @ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.LapseType, the
+          switches (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.Switches)
+          the integers 0 or 1.
 
         The solver has no initial condition. Add one as for any other solver,
         e.g. solver.add_pde_term(exagrype.api.initialvalues.gauge_wave()), or
@@ -168,6 +214,19 @@ class CCZ4SolverBase(exahype2.api.Solver):
                     f"Solver {name}: unknown CCZ4 parameter {key!r}. "
                     f"Available parameters are {list(self.DefaultParameters)}."
                 )
+            enumeration = type(self.DefaultParameters[key])
+            if issubclass(enumeration, enum.Enum) and not isinstance(
+                value, enumeration
+            ):
+                members = ", ".join(
+                    f"{enumeration.__qualname__}.{member.name}"
+                    for member in enumeration
+                )
+                raise TypeError(
+                    f"Solver {name}: CCZ4 parameter {key!r} takes a member of "
+                    f"exagrype.api.{enumeration.__qualname__} ({members}), "
+                    f"but got {value!r}"
+                )
             if key in self.Switches and (
                 isinstance(value, bool)
                 or not isinstance(value, int)
@@ -179,20 +238,24 @@ class CCZ4SolverBase(exahype2.api.Solver):
                 )
             self._parameters[key] = value
 
+        self.add_abstract_solver_header_include(self.KERNELS_HEADER)
         self.add_abstract_solver_attribute(
             'static_assert(Dimensions == 3, "CCZ4 (ExaGRyPE) is three-dimensional only");'
         )
         for key, value in self._parameters.items():
-            cpp_type = (
-                "int" if isinstance(self.DefaultParameters[key], int) else "double"
-            )
+            if isinstance(value, CCZ4SolverBase.LapseType):
+                cpp_type, cpp_value = value.cpp_type(), value.cpp_name()
+            elif isinstance(self.DefaultParameters[key], int):
+                cpp_type, cpp_value = "int", value
+            else:
+                cpp_type, cpp_value = "double", value
             self.add_abstract_solver_attribute(
-                f"static constexpr {cpp_type} {key} = {value};"
+                f"static constexpr {cpp_type} {key} = {cpp_value};"
             )
 
         self.add_user_solver_includes(
-            """
-#include "exagrype/ccz4/Kernels.h"
+            f"""
+#include "{self.KERNELS_HEADER}"
 #include "exahype2/fd/CentralAdvection.h"
 #include "exagrype/initialvalues/InitialValues.h"
 #include "exagrype/initialvalues/ApplyTwoPunctures.h"
