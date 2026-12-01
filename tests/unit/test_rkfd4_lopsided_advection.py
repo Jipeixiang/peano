@@ -204,6 +204,8 @@ def test_dissipation_runs_after_lopsided_advection(tmp_path):
         advected_quantities=solver.advected_quantities(),
     )
     assert solver.numerical_scheme.overlap == 3
+    # The realisation of the solver registers the kernel terms in front of the scheme
+    solver._register_kernel_terms()
     tasks = _tasks(solver, tmp_path)
     chain = [
         "CCZ4_Evaluate Runge-Kutta right hand side stage 0",

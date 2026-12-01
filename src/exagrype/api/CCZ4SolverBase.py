@@ -34,6 +34,9 @@ class CCZ4SolverBase(exahype2.api.Solver):
     The base class appends the advection terms to the non-conservative
     product if the numerical scheme does not add them
     (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.ncp_adds_advection()).
+    It registers the source, the maximum eigenvalue and the
+    non-conservative product when the solver is realised, not when it is
+    created (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase._register_kernel_terms()).
 
     @ref exagrype.api.FOCCZ4Solver, @ref exagrype.api.FOSOCCZ4Solver
 
@@ -262,8 +265,8 @@ class CCZ4SolverBase(exahype2.api.Solver):
 """
         )
 
-        self._non_conservative_product = None
-        self._register_pde_terms()
+        # The terms which _register_kernel_terms() has added, by name
+        self._kernel_terms = {}
 
     def advected_quantities(self) -> List[str]:
         """!
@@ -445,11 +448,11 @@ class CCZ4SolverBase(exahype2.api.Solver):
 
         Create the solver's task graphs and insert the constraint enforcement
 
-        The routine first registers the non-conservative product, with the
-        advection terms if the numerical scheme does not add them
-        (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.ncp_adds_advection()).
-        The solver cannot do this earlier, as the numerical scheme is
-        assigned after the solver has been created. Afterwards, the routine
+        The routine first registers the source, the maximum eigenvalue and
+        the non-conservative product, the latter with the advection terms if
+        the numerical scheme does not add them
+        (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase._register_kernel_terms()).
+        Afterwards, the routine
         calls the superclass, which lets the grid construction, the
         numerical scheme and the plotter add their tasks and generates the
         solver class with the PDE terms. If the constraint enforcement is
@@ -483,7 +486,7 @@ class CCZ4SolverBase(exahype2.api.Solver):
         logs the graph once more.
 
         """
-        self._register_non_conservative_product(self.ncp_adds_advection())
+        self._register_kernel_terms()
         super().generate_solver_realisation(
             exahype2_project,
             peano_project,
@@ -620,80 +623,95 @@ class CCZ4SolverBase(exahype2.api.Solver):
         """
         return dict(self._parameters)
 
-    def _register_pde_terms(self):
+    def _register_kernel_terms(self):
         """!
 
-        Register the source and the maximum eigenvalue
+        Register the source, the maximum eigenvalue and the non-conservative product
+
+        generate_solver_realisation() calls this routine, i.e. the solver has
+        none of these terms before it is realised:
+
+        - The non-conservative product depends on the numerical scheme, which
+          is assigned after the solver has been created: it adds the
+          advection terms of advected_quantities() with ADVECTION_VELOCITY
+          (_advection_implementation()) if the scheme does not
+          (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.ncp_adds_advection()).
+        - The hooks _source_implementation(), _max_eigenvalue_implementation()
+          and _ncp_implementation() may read attributes which a subclass sets
+          in its constructor, after the constructor of this class has run,
+          such as the auxiliary variables of exagrype.api.FOSOCCZ4Solver.
 
         The terms are stateless, i.e. static functions: they only use the
         compile-time constants of the solver and the kernels of
         exagrype::ccz4. Both the Finite Volumes (exahype2.api.fv) and the
-        Finite Differences (exahype2.api.rkfd4) call stateless terms. The
-        non-conservative product is not registered here: which one fits
-        depends on the numerical scheme, which is assigned after the solver
-        has been created, so generate_solver_realisation() registers it
-        (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase._register_non_conservative_product()).
+        Finite Differences (exahype2.api.rkfd4) call stateless terms.
+
+        Why the source and the maximum eigenvalue are registered here, too,
+        is written down in
+        src/exagrype/ccz4/adrs/0011-the-solver-registers-its-kernel-terms-when-it-is-realised.md,
+        why the non-conservative product is in
+        src/exagrype/ccz4/adrs/0003-the-solver-picks-who-adds-the-advection.md.
 
         """
-        self.add_pde_term(
-            exahype2.api.VolumetricSource(
-                implementation=self._source_implementation(), stateless=True
-            )
+        self._register_kernel_term(
+            exahype2.api.VolumetricSource,
+            self._source_implementation(),
+            "_source_implementation()",
         )
-        self.add_pde_term(
-            exahype2.api.MaxEigenvalue(
-                implementation=self._max_eigenvalue_implementation(), stateless=True
-            )
+        self._register_kernel_term(
+            exahype2.api.MaxEigenvalue,
+            self._max_eigenvalue_implementation(),
+            "_max_eigenvalue_implementation()",
+        )
+        implementation = self._ncp_implementation()
+        if self.ncp_adds_advection():
+            implementation += self._advection_implementation()
+        self._register_kernel_term(
+            exahype2.api.NonconservativeProduct,
+            implementation,
+            "_ncp_implementation()",
         )
 
-    def _register_non_conservative_product(self, advection: bool):
+    def _register_kernel_term(self, term_class, implementation: str, hook: str):
         """!
 
-        Register the non-conservative product, with or without the advection terms
+        Register one stateless term, or replace the one of a former realisation
 
-        generate_solver_realisation() calls this routine, as the
-        non-conservative product depends on the numerical scheme
-        (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.ncp_adds_advection()).
-        The term calls the kernel of the formulation (_ncp_implementation())
-        and, if advection is set, adds the advection terms of
-        advected_quantities() with ADVECTION_VELOCITY
-        (_advection_implementation()). It replaces the term of a former
-        realisation, so a project can be generated several times.
+        A project can be generated several times, so the term of a former
+        realisation is replaced. Any other term of this name, i.e. one added
+        through add_pde_term(), is rejected: The solver would replace it
+        silently. Whoever needs another term derives a solver class and
+        overrides the hook which writes it.
 
-        Any other non-conservative product, i.e. one added through
-        add_pde_term(), is rejected: The solver would replace it silently, and
-        it could add advection terms which the scheme adds as well, or miss
-        them (src/exagrype/ccz4/adrs/0003-the-solver-picks-who-adds-the-advection.md).
-        Whoever needs another non-conservative product derives a solver class
-        and overrides _ncp_implementation().
+        @param term_class: exahype2.api.VolumetricSource, exahype2.api.MaxEigenvalue
+          or exahype2.api.NonconservativeProduct
 
-        @param advection: bool
-          Whether the term adds the advection terms.
+        @param implementation: str
+          C++ body of the term.
+
+        @param hook: str
+          The routine which writes the body, for the error message.
+
+        @exception ValueError if the solver holds a term of this name which it
+          has not registered itself.
 
         """
-        name = exahype2.api.NonconservativeProduct.NAME
+        name = term_class.NAME
+        own = self._kernel_terms.get(name)
         foreign = [
-            term
-            for term in self.pde_terms
-            if term.name == name and term is not self._non_conservative_product
+            term for term in self.pde_terms if term.name == name and term is not own
         ]
         if foreign:
             raise ValueError(
-                f"Solver {self.name}: a non-conservative product has been added "
-                f"with add_pde_term(). {type(self).__name__} registers its "
-                f"non-conservative product itself when it is realised, as the "
-                f"advection terms depend on the numerical scheme "
-                f"(ncp_adds_advection()), and would replace yours. Derive a "
-                f"solver class from {type(self).__name__} and override "
-                f"_ncp_implementation() instead."
+                f"Solver {self.name}: a {name} has been added with add_pde_term(). "
+                f"{type(self).__name__} registers its {name} itself when it is "
+                f"realised, and would replace yours. Derive a solver class from "
+                f"{type(self).__name__} and override {hook} instead."
             )
-        implementation = self._ncp_implementation()
-        if advection:
-            implementation += self._advection_implementation()
-        self._non_conservative_product = exahype2.api.NonconservativeProduct(
+        self._kernel_terms[name] = term_class(
             implementation=implementation, stateless=True
         )
-        self.add_pde_term(self._non_conservative_product)
+        self.add_pde_term(self._kernel_terms[name])
 
     def _ncp_implementation(self) -> str:
         """!

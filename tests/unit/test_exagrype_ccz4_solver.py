@@ -34,41 +34,42 @@ def test_solver_has_58_named_unknowns():
     assert solver.variable_names_per_entry()[55:] == ["P[0]", "P[1]", "P[2]"]
 
 
+KERNEL_TERMS = [
+    exahype2.api.VolumetricSource,
+    exahype2.api.MaxEigenvalue,
+    exahype2.api.NonconservativeProduct,
+]
+
+
 def _call(solver, term):
     """!
-    C++ which calls the kernel of term. The solver registers its
-    non-conservative product only when it is realised, so the call of
-    the kernel is taken from the hook which writes it.
+    C++ which calls the kernel of term. The solver registers its kernel
+    terms only when it is realised (test_realisation_registers_the_kernel_terms),
+    so the call of the kernel is taken from the hook which writes it.
     """
-    if term == exahype2.api.NonconservativeProduct.NAME:
-        return solver._ncp_implementation()
-    return solver.get_pde_term(term, stateless=True).implementation
+    hooks = {
+        exahype2.api.VolumetricSource.NAME: solver._source_implementation,
+        exahype2.api.MaxEigenvalue.NAME: solver._max_eigenvalue_implementation,
+        exahype2.api.NonconservativeProduct.NAME: solver._ncp_implementation,
+    }
+    return hooks[term]()
 
 
-def test_solver_registers_ccz4_pde_terms():
+def test_solver_has_no_kernel_terms_before_it_is_realised():
     """!
-    The non-conservative product is missing until the solver is realised
-    (test_realisation_registers_the_ncp_which_fits_the_numerical_scheme)
+    The solver registers the source, the maximum eigenvalue and the
+    non-conservative product when it is realised
+    (test_realisation_registers_the_kernel_terms). Its hooks call the
+    first-order kernels.
     """
     solver = exagrype.api.FOCCZ4Solver("CCZ4")
-    names = {term.name for term in solver.pde_terms}
-    assert names == {
-        exahype2.api.VolumetricSource.NAME,
-        exahype2.api.MaxEigenvalue.NAME,
-    }
-    assert "::exagrype::ccz4::ncpFirstOrder(" in _call(
-        solver, exahype2.api.NonconservativeProduct.NAME
-    )
-    assert (
-        "::exagrype::ccz4::sourceFirstOrder("
-        in solver.get_pde_term("volumetricSource", stateless=True).implementation
-    )
-    assert (
-        "::exagrype::ccz4::maxEigenvalue("
-        in solver.get_pde_term("maxEigenvalue", stateless=True).implementation
-    )
-    # All terms are generated, so no user class is required
-    assert not solver.requires_user_class
+    assert solver.pde_terms == []
+    for term, kernel in [
+        (exahype2.api.VolumetricSource.NAME, "sourceFirstOrder"),
+        (exahype2.api.MaxEigenvalue.NAME, "maxEigenvalue"),
+        (exahype2.api.NonconservativeProduct.NAME, "ncpFirstOrder"),
+    ]:
+        assert f"::exagrype::ccz4::{kernel}(" in _call(solver, term)
 
 
 def test_solver_has_no_initial_condition_of_its_own():
@@ -441,6 +442,35 @@ def _non_conservative_products(solver):
     ]
 
 
+def _kernel_terms(solver):
+    names = {term_class.NAME for term_class in KERNEL_TERMS}
+    return [term for term in solver.pde_terms if term.name in names]
+
+
+def test_realisation_registers_the_kernel_terms(tmp_path):
+    """!
+
+    Each kernel term once and stateless, with the call which its hook
+    writes. Before, the solver holds the initial condition only
+    (src/exagrype/ccz4/adrs/0011-the-solver-registers-its-kernel-terms-when-it-is-realised.md).
+
+    """
+    solver = _solver_with(_central_differences)
+    assert not _kernel_terms(solver)
+    _realise(solver, tmp_path)
+
+    terms = _kernel_terms(solver)
+    assert sorted(term.name for term in terms) == sorted(
+        term_class.NAME for term_class in KERNEL_TERMS
+    )
+    for term in terms:
+        assert term.stateless
+        # The non-conservative product appends the advection terms
+        assert term.implementation.startswith(_call(solver, term.name))
+    # All terms are generated, so no user class is required
+    assert not solver.requires_user_class
+
+
 @pytest.mark.parametrize(
     "scheme_factory, advection",
     [(_central_differences, True), (_lopsided, False)],
@@ -472,20 +502,24 @@ def test_realising_twice_replaces_the_ncp_of_the_first_realisation(tmp_path):
     _realise(solver, tmp_path / "second")
     (term,) = _non_conservative_products(solver)
     assert term.implementation.count("::exahype2::fd::addCentralAdvection(") == 1
+    assert sorted(term.name for term in _kernel_terms(solver)) == sorted(
+        term_class.NAME for term_class in KERNEL_TERMS
+    )
 
 
+@pytest.mark.parametrize("term_class", KERNEL_TERMS)
 @pytest.mark.parametrize("stateless", [True, False])
-def test_realisation_rejects_an_ncp_added_by_somebody_else(stateless, tmp_path):
+def test_realisation_rejects_kernel_terms_added_by_somebody_else(
+    term_class, stateless, tmp_path
+):
     """!
 
-    The solver would replace it silently, and it might add advection terms
-    the scheme adds as well, or miss them
-    (src/exagrype/ccz4/adrs/0003-the-solver-picks-who-adds-the-advection.md)
+    The solver would replace them silently. A non-conservative product
+    might in addition add advection terms the scheme adds as well, or miss
+    them (src/exagrype/ccz4/adrs/0003-the-solver-picks-who-adds-the-advection.md)
 
     """
     solver = _solver_with(_central_differences)
-    solver.add_pde_term(
-        exahype2.api.NonconservativeProduct(implementation="", stateless=stateless)
-    )
+    solver.add_pde_term(term_class(implementation="", stateless=stateless))
     with pytest.raises(ValueError, match="add_pde_term"):
         _realise(solver, tmp_path)

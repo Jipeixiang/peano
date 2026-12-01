@@ -167,19 +167,17 @@ class FOSOCCZ4Solver(CCZ4SolverBase):
           routines which fill all 58 entries.
 
         """
-        # Before the base class, which writes the source with the argument
-        # names of this set
+        super().__init__(name, self.Unknowns, parameters)
+        if initial_condition is None:
+            initial_condition = initialvalues.gauge_wave_evolved_variables()
+        self._check_initial_condition(initial_condition)
+        self.add_pde_term(initial_condition)
         self.derivatives = exahype2.api.AuxiliaryVariables(
             "Derivatives",
             self.DerivativeUnknowns,
             mode=exahype2.api.AuxiliaryVariables.Mode.CHANGING_ON_FACES,
             data_name="DerivativeVariables",
         )
-        super().__init__(name, self.Unknowns, parameters)
-        if initial_condition is None:
-            initial_condition = initialvalues.gauge_wave_evolved_variables()
-        self._check_initial_condition(initial_condition)
-        self.add_pde_term(initial_condition)
         self.add_auxiliary_variables(self.derivatives)
 
     def advected_quantities(self) -> List[str]:

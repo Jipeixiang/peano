@@ -15,13 +15,14 @@ class FOCCZ4Solver(CCZ4SolverBase):
     Solver for the Einstein equations in the first-order CCZ4 formulation
 
     The solver is a plain exahype2.api.Solver with the 58 CCZ4 unknowns and
-    the PDE terms of CCZ4 pre-registered. All terms delegate to the
-    ExaGRyPE library (configure Peano with --enable-exagrype):
+    the PDE terms of CCZ4, which it registers itself when it is realised
+    (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase._register_kernel_terms()).
+    All terms delegate to the ExaGRyPE library (configure Peano with
+    --enable-exagrype):
 
     - the non-conservative product to exagrype::ccz4::ncpFirstOrder(),
       plus the advection terms if the numerical scheme does not add them
-      (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.ncp_adds_advection());
-      it is registered only when the solver is realised,
+      (@ref exagrype.api.CCZ4SolverBase.CCZ4SolverBase.ncp_adds_advection()),
     - the volumetric source to exagrype::ccz4::sourceFirstOrder(),
     - the maximum eigenvalue to exagrype::ccz4::maxEigenvalue().
 
