@@ -125,6 +125,23 @@ def test_advected_quantities_have_to_exist():
         )
 
 
+def test_velocity_has_to_be_an_unknown():
+    """! The lopsided advection sees the unknowns only, no auxiliary variables"""
+    solver = _solver()
+    solver.add_auxiliary_variables(
+        exahype2.api.AuxiliaryVariables("Background", {"w": 3})
+    )
+    first_auxiliary_entry = solver.unknowns
+    for velocity in ["w", [first_auxiliary_entry + d for d in range(3)]]:
+        with pytest.raises(ValueError):
+            _scheme(
+                solver,
+                right_hand_side_kernel=Kernel.CentralDifferencesWithLopsidedAdvection,
+                advection_velocity=velocity,
+                advected_quantities=["u"],
+            )
+
+
 def test_velocity_needs_one_entry_per_dimension(tmp_path):
     solver = _solver()
     _scheme(
