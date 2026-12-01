@@ -61,6 +61,15 @@ namespace exagrype {
        * first-order formulation needs, and it only writes the 25 primary
        * entries of its result.
        *
+       * The kernels evolve phi = Q[24] itself, with the gradients
+       * @f$ P_i = \partial_i \phi @f$ and @f$ A_i = \partial_i \alpha @f$
+       * (src/exagrype/ccz4/adrs/0008-the-kernels-evolve-phi.md). They skip
+       * the terms which vanish for CCZ4s = 0 or CCZ4mu = 0, and they take the
+       * curvature terms from CurvatureTerms.h. They are written for few
+       * operations, and a rewrite only stays if it is measurably faster
+       * (src/exagrype/ccz4/adrs/0009-the-kernels-do-few-operations.md,
+       * benchmarks/exagrype/ccz4-kernel-timing).
+       *
        * Neither variant holds the advection terms
        * @f$ \beta^k \partial_k Q_q @f$ which need the derivative of the
        * advected entry q itself, and none must ever do so: Either the
@@ -89,6 +98,9 @@ namespace exagrype {
        *   shifting shift, 0 the non-shifting shift (see below).
        * @param CCZ4s Integer switch: 1 evolves the shift (Gamma driver), 0
        *   freezes it.
+       * @param CCZ4mu Coefficient of the terms in the equation of the
+       *   derivatives of the shift which damp the curl constraints of P and
+       *   D (first-order formulation; multiplied by CCZ4s). 0 skips them.
        *
        * The Gamma driver reads
        * @f$ \partial_t \beta^i = s ( b \beta^k B_k^i + f b^i ) @f$,
@@ -146,13 +158,15 @@ namespace exagrype {
       );
 
       /**
-       * The source term is one out of two terms that we use in our CCZ4
-       * formulation. As it is used within the compute kernel, we want to
-       * vectorise over it aggressively, hence the simd annotation.
+       * Source of the first-order CCZ4 formulation
        *
-       * Q and Qaux are the primary and the secondary entries as documented
-       * for @ref ncpFirstOrder(). S and Saux are the right-hand side for the
-       * two groups.
+       * The source holds the terms of CCZ4 which do not differentiate the
+       * 58 entries, the non-conservative product the others. Q and Qaux are
+       * the primary and the secondary entries as documented for
+       * @ref ncpFirstOrder(), which also describes the switches, the
+       * slicing and the variables. S and Saux are the
+       * right-hand side for the two groups. In OpenMP builds, the simd
+       * annotation lets the compiler vectorise the calls over grid cells.
        */
       #if defined(SharedOMP)
       #pragma omp declare simd
@@ -191,6 +205,17 @@ namespace exagrype {
         const double CCZ4k3
       );
 
+      /**
+       * Estimate of the largest characteristic speed along normal
+       *
+       * The routine bounds the speeds of light and of the gauge by
+       * @f$ \alpha \max(\sqrt{2}, e, c_{GLM}/\alpha, d_{GLM}/\alpha) @f$ with
+       * @f$ \alpha @f$ replaced by
+       * @f$ \max(1,\alpha) \max(1,\phi) / \sqrt{\min_i \tilde\gamma_{ii}} @f$,
+       * shifts them by the component of the shift along normal, and returns
+       * the largest absolute value, but at least one. It reads the 25 primary
+       * entries only, i.e. both formulations call it.
+       */
       #if defined(SharedOMP)
       #pragma omp declare simd
       #endif
