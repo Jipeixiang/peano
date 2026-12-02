@@ -117,9 +117,10 @@ def test_switches_are_integers():
     defaults = exagrype.api.FOCCZ4Solver.DefaultParameters
     assert defaults["CCZ4b"] == 1
     assert defaults["CCZ4s"] == 0
-    # kappa1 is multiplied with the lapse unless the user rescales it
-    # (src/exagrype/ccz4/adrs/0012-kappa1-is-multiplied-by-the-lapse-unless-rescaled.md)
-    assert defaults["CCZ4k1Rescaled"] == 0
+    # kappa1 is taken as it is unless the user asks for alpha kappa1, so no
+    # existing run changes
+    # (src/exagrype/ccz4/adrs/0012-a-switch-selects-alpha-kappa1-instead-of-kappa1.md)
+    assert defaults["CCZ4k1Rescaled"] == 1
     for key in exagrype.api.FOCCZ4Solver.Switches:
         assert isinstance(defaults[key], int)
 

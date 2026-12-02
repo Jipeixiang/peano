@@ -182,7 +182,7 @@ namespace exagrype {
        *   coefficient is rescaled by the lapse (Alic, Kastaun and Rezzolla
        *   2013), so the damping does not vanish where the lapse collapses,
        *   as it does inside black holes
-       *   (src/exagrype/ccz4/adrs/0012-kappa1-is-multiplied-by-the-lapse-unless-rescaled.md).
+       *   (src/exagrype/ccz4/adrs/0012-a-switch-selects-alpha-kappa1-instead-of-kappa1.md).
        */
       #if defined(SharedOMP)
       #pragma omp declare simd

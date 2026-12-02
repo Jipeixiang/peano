@@ -486,7 +486,7 @@ def main():
     solver = exagrype.api.FOCCZ4Solver(
         "CCZ4",
         # kappa1 not multiplied with the lapse, which collapses near the
-        # puncture (src/exagrype/ccz4/adrs/0012-kappa1-is-multiplied-by-the-lapse-unless-rescaled.md)
+        # puncture (src/exagrype/ccz4/adrs/0012-a-switch-selects-alpha-kappa1-instead-of-kappa1.md)
         parameters={"CCZ4b": 1, "CCZ4s": 1, "CCZ4k1Rescaled": 1},
     )
     solver.add_pde_term(

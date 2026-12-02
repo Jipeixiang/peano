@@ -31,7 +31,7 @@ namespace exagrype {
  *   in both formulations, and without kappa1 both variants agree.
  *
  * The rationale is written down in
- * src/exagrype/ccz4/adrs/0012-kappa1-is-multiplied-by-the-lapse-unless-rescaled.md.
+ * src/exagrype/ccz4/adrs/0012-a-switch-selects-alpha-kappa1-instead-of-kappa1.md.
  */
 class exagrype::ccz4::tests::ConstraintDampingTest:
   public tarch::tests::TestCase {

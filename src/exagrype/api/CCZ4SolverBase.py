@@ -109,7 +109,7 @@ class CCZ4SolverBase(exahype2.api.Solver):
         "CCZ4itau": 1.0,
         "CCZ4eta": 1.0,
         "CCZ4k1": 0.1,
-        "CCZ4k1Rescaled": 0,
+        "CCZ4k1Rescaled": 1,
         "CCZ4k2": 0.0,
         "CCZ4k3": 0.5,
         "CCZ4GLMc": 1.2,
@@ -137,11 +137,12 @@ class CCZ4SolverBase(exahype2.api.Solver):
       non-shifting shift without these terms
       (exagrype::ccz4::ncpFirstOrder()).
     - CCZ4s: 1 evolves the shift (Gamma driver), 0 freezes it.
-    - CCZ4k1Rescaled: 0 multiplies the damping coefficient CCZ4k1 with the
-      lapse in the equations of Theta, K and Ghat (and hence b), as the CCZ4
-      papers write it. 1 takes CCZ4k1 as it is, i.e. kappa1 is rescaled by the lapse,
-      which keeps the damping alive where the lapse collapses. Black holes
-      run with 1 (exagrype::ccz4::sourceFirstOrder()).
+    - CCZ4k1Rescaled: 1 (the default, what the code always did) takes the
+      damping coefficient CCZ4k1 of Theta, K and Ghat (and hence b) as it
+      is, i.e. kappa1 is rescaled by the lapse, which keeps the damping
+      alive where the lapse collapses, as black holes need it. 0 multiplies
+      CCZ4k1 with the lapse, as the CCZ4 papers write it
+      (exagrype::ccz4::sourceFirstOrder()).
 
     Whether the first-order or the second-order formulation is solved is
     not a parameter: Pick exagrype.api.FOCCZ4Solver or
@@ -152,8 +153,8 @@ class CCZ4SolverBase(exahype2.api.Solver):
     src/exagrype/ccz4/adrs/0001-ccz4-has-58-entries-and-integer-switches.md,
     why the slicing condition is an enumeration in
     src/exagrype/ccz4/adrs/0010-the-slicing-is-an-enumeration.md, and why
-    kappa1 has a switch whose default is the lapse-weighted form in
-    src/exagrype/ccz4/adrs/0012-kappa1-is-multiplied-by-the-lapse-unless-rescaled.md.
+    kappa1 has a switch which keeps the former form by default in
+    src/exagrype/ccz4/adrs/0012-a-switch-selects-alpha-kappa1-instead-of-kappa1.md.
 
     """
 
