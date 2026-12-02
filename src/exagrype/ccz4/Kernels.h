@@ -167,6 +167,22 @@ namespace exagrype {
        * slicing and the variables. S and Saux are the
        * right-hand side for the two groups. In OpenMP builds, the simd
        * annotation lets the compiler vectorise the calls over grid cells.
+       *
+       * The damping coefficient @f$ \kappa_1 @f$ (CCZ4k1) enters the
+       * equations of @f$ \Theta @f$, K and @f$ \hat\Gamma^i @f$ as
+       * @f$ -\bar\kappa_1 (2 + \kappa_2) \Theta @f$,
+       * @f$ -3 \bar\kappa_1 (1 + \kappa_2) \Theta @f$ and
+       * @f$ -\bar\kappa_1 (\hat\Gamma^i - \tilde\Gamma^i) @f$, and
+       * through the time derivative of @f$ \hat\Gamma^i @f$ into the one
+       * of @f$ b^i @f$ (Gamma driver).
+       *
+       * @param CCZ4k1Rescaled Integer switch which selects
+       *   @f$ \bar\kappa_1 @f$. 0 takes @f$ \alpha \kappa_1 @f$, as the
+       *   CCZ4 papers write it. 1 takes @f$ \kappa_1 @f$, i.e. the
+       *   coefficient is rescaled by the lapse (Alic, Kastaun and Rezzolla
+       *   2013), so the damping does not vanish where the lapse collapses,
+       *   as it does inside black holes
+       *   (src/exagrype/ccz4/adrs/0012-kappa1-is-multiplied-by-the-lapse-unless-rescaled.md).
        */
       #if defined(SharedOMP)
       #pragma omp declare simd
@@ -181,6 +197,7 @@ namespace exagrype {
         const double CCZ4itau,
         const double CCZ4eta,
         const double CCZ4k1,
+        const int CCZ4k1Rescaled,
         const double CCZ4k2,
         const double CCZ4k3
       );
@@ -201,6 +218,7 @@ namespace exagrype {
         const double CCZ4itau,
         const double CCZ4eta,
         const double CCZ4k1,
+        const int CCZ4k1Rescaled,
         const double CCZ4k2,
         const double CCZ4k3
       );

@@ -1167,6 +1167,7 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
       const double CCZ4itau,
       const double CCZ4eta,
       const double CCZ4k1,
+      const int CCZ4k1Rescaled,
       const double CCZ4k2,
       const double CCZ4k3
       )
@@ -1178,6 +1179,10 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
 
     // Preserve the upstream lapse floor and alpha (not log(alpha)) variables.
     const double alpha = std::fmax(1e-4,Q[16]);
+
+    // Damping coefficient of Theta, K and Ghat: alpha kappa1, or kappa1 if
+    // it is rescaled (CCZ4k1Rescaled)
+    const double kappa1 = CCZ4k1Rescaled != 0 ? CCZ4k1 : alpha * CCZ4k1;
 
     // g(alpha) of the slicing condition and its derivative (LapseType)
     double ga  = 0.0;
@@ -1249,9 +1254,6 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
                                   {Qaux[25], Qaux[27], Qaux[28]},
                                   {Qaux[26], Qaux[28], Qaux[29]} }};
 
-    // The kernels evolve phi itself, with the non-logarithmic gradients
-    // P_i = d_i phi and A_i = d_i alpha
-    // (src/exagrype/ccz4/adrs/0008-the-kernels-evolve-phi.md).
     const double phi = std::fmax(1e-2,Q[24]);
     const double phi2 = phi*phi;
     const double invPhi = 1.0/phi;
@@ -1385,10 +1387,9 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
     }
 
 
-    // k1 is already lapse-rescaled: retain k1, not alpha*k1, in damping.
     double dtKex = -TrDDalpha
                  + alpha * (TrRiccihat + Kex * Kex - 2.0 * CCZ4c * Theta * Kex)
-                 - 3.0 * CCZ4k1 * (1.0 + CCZ4k2) * Theta;
+                 - 3.0 * kappa1 * (1.0 + CCZ4k2) * Theta;
 
     double dtphi   = 1./3. * (alpha * Kex - TrBB) * phi;
     double dtalpha = - alpha * alpha * ga * (Kex - 2. * CCZ4c * Theta);
@@ -1403,7 +1404,7 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
 
     double dtTheta = 0.5 * alpha * CCZ4e * CCZ4e * ( TrRiccihat - AupAdown + 2./3. * Kex * Kex )
                    - alpha * CCZ4c * Theta * Kex
-                   - CCZ4k1 * (2. + CCZ4k2) * Theta
+                   - kappa1 * (2. + CCZ4k2) * Theta
                    - (Zup[0]*AA[0]+Zup[1]*AA[1]+Zup[2]*AA[2]);
 
     // II_k = 2 alpha D_k^ij A_ij = 2 alpha D_kij A^ij: the contraction with
@@ -1437,7 +1438,7 @@ static void sourceImplementation(double* S, double* Saux, const double* const Q,
                                    + Christoffel_tilde[1][2][i] * Aup[1][2] );
 
         dtGhat[i] = 2./3. * TrBB * ( Gtilde[i] + CCZ4k3 * DeltaGamma[i] )
-                  - ( 2./3. * alpha * Kex + CCZ4k1 ) * DeltaGamma[i]
+                  - ( 2./3. * alpha * Kex + kappa1 ) * DeltaGamma[i]
                   - temp1
                   - 2. * Theta * temp2
                   - CCZ4k3 * temp3
@@ -1632,9 +1633,6 @@ static void ncpImplementation(double* BgradQ, double* BgradQaux, const double* c
                                   {g_contr_12, (Q[0]*Q[5]-Q[2]*Q[2])*invdet, g_contr_23},
                                   {g_contr_13, g_contr_23, (Q[0]*Q[3]-Q[1]*Q[1])*invdet}};
 
-    // The kernels evolve phi itself, with the non-logarithmic gradients
-    // P_i = d_i phi and A_i = d_i alpha
-    // (src/exagrype/ccz4/adrs/0008-the-kernels-evolve-phi.md).
     const double phi = std::fmax(1e-2,Q[24]);
     const double phi2 = phi*phi;
     const double invPhi = 1.0/phi;
@@ -2017,10 +2015,11 @@ void exagrype::ccz4::sourceFirstOrder(double* S, double* Saux, const double* con
   const double CCZ4itau,
   const double CCZ4eta,
   const double CCZ4k1,
+  const int CCZ4k1Rescaled,
   const double CCZ4k2,
   const double CCZ4k3
 ) {
-  sourceImplementation<false>(S, Saux, Q, Qaux, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k2, CCZ4k3);
+  sourceImplementation<false>(S, Saux, Q, Qaux, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k1Rescaled, CCZ4k2, CCZ4k3);
 }
 
 
@@ -2034,8 +2033,9 @@ void exagrype::ccz4::sourceSecondOrder(double* S, const double* const Q, const d
   const double CCZ4itau,
   const double CCZ4eta,
   const double CCZ4k1,
+  const int CCZ4k1Rescaled,
   const double CCZ4k2,
   const double CCZ4k3
 ) {
-  sourceImplementation<true>(S, nullptr, Q, Qaux, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k2, CCZ4k3);
+  sourceImplementation<true>(S, nullptr, Q, Qaux, CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k1Rescaled, CCZ4k2, CCZ4k3);
 }

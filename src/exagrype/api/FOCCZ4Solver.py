@@ -130,6 +130,6 @@ class FOCCZ4Solver(CCZ4SolverBase):
   ::exagrype::ccz4::sourceFirstOrder(
     S, S + 25,
     Q, Q + 25,
-    CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k2, CCZ4k3
+    CCZ4LapseType, CCZ4c, CCZ4e, CCZ4f, CCZ4b, CCZ4s, CCZ4itau, CCZ4eta, CCZ4k1, CCZ4k1Rescaled, CCZ4k2, CCZ4k3
   );
 """

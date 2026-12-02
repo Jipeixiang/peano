@@ -22,19 +22,20 @@ namespace {
 
   // Parameters of the black hole setups. CCZ4s is varied: the gauge wave runs
   // with a frozen shift (0), the black holes with the Gamma driver (1).
-  constexpr LapseType CCZ4LapseType = LapseType::OnePlusLog;
-  constexpr double    CCZ4c         = 1.0;
-  constexpr double    CCZ4e         = 1.0;
-  constexpr double    CCZ4f         = 0.75;
-  constexpr int       CCZ4b         = 1;
-  constexpr double    CCZ4itau      = 1.0;
-  constexpr double    CCZ4eta       = 1.0;
-  constexpr double    CCZ4k1        = 0.1;
-  constexpr double    CCZ4k2        = 0.0;
-  constexpr double    CCZ4k3        = 0.5;
-  constexpr double    CCZ4mu        = 0.2;
-  constexpr double    CCZ4GLMc      = 1.2;
-  constexpr double    CCZ4GLMd      = 2.0;
+  constexpr LapseType CCZ4LapseType  = LapseType::OnePlusLog;
+  constexpr double    CCZ4c          = 1.0;
+  constexpr double    CCZ4e          = 1.0;
+  constexpr double    CCZ4f          = 0.75;
+  constexpr int       CCZ4b          = 1;
+  constexpr double    CCZ4itau       = 1.0;
+  constexpr double    CCZ4eta        = 1.0;
+  constexpr double    CCZ4k1         = 0.1;
+  constexpr int       CCZ4k1Rescaled = 1;
+  constexpr double    CCZ4k2         = 0.0;
+  constexpr double    CCZ4k3         = 0.5;
+  constexpr double    CCZ4mu         = 0.2;
+  constexpr double    CCZ4GLMc       = 1.2;
+  constexpr double    CCZ4GLMd       = 2.0;
 
   struct States {
     std::vector<double> Q, Qaux, gradQ, gradQaux;
@@ -137,6 +138,7 @@ int main(int argc, char** argv) {
           CCZ4itau,
           CCZ4eta,
           CCZ4k1,
+          CCZ4k1Rescaled,
           CCZ4k2,
           CCZ4k3
         );
@@ -161,6 +163,7 @@ int main(int argc, char** argv) {
           CCZ4itau,
           CCZ4eta,
           CCZ4k1,
+          CCZ4k1Rescaled,
           CCZ4k2,
           CCZ4k3
         );

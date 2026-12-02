@@ -101,7 +101,7 @@ def _ncp_call(solver):
 
 
 def _source_call(solver):
-    """! C++ which calls the kernel of the source, @see _ncp_call()"""
+    """! C++ which calls the kernel of the source, taken from its hook as in _ncp_call()"""
     return solver._source_implementation()
 
 

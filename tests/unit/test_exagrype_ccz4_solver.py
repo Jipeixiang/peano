@@ -117,13 +117,19 @@ def test_switches_are_integers():
     defaults = exagrype.api.FOCCZ4Solver.DefaultParameters
     assert defaults["CCZ4b"] == 1
     assert defaults["CCZ4s"] == 0
+    # kappa1 is multiplied with the lapse unless the user rescales it
+    # (src/exagrype/ccz4/adrs/0012-kappa1-is-multiplied-by-the-lapse-unless-rescaled.md)
+    assert defaults["CCZ4k1Rescaled"] == 0
     for key in exagrype.api.FOCCZ4Solver.Switches:
         assert isinstance(defaults[key], int)
 
-    solver = exagrype.api.FOCCZ4Solver("CCZ4", parameters={"CCZ4b": 1, "CCZ4s": 1})
+    solver = exagrype.api.FOCCZ4Solver(
+        "CCZ4", parameters={"CCZ4b": 1, "CCZ4s": 1, "CCZ4k1Rescaled": 1}
+    )
     attributes = "\n".join(solver._abstract_solver_attributes)
     assert "static constexpr int CCZ4b = 1;" in attributes
     assert "static constexpr int CCZ4s = 1;" in attributes
+    assert "static constexpr int CCZ4k1Rescaled = 1;" in attributes
     assert "static constexpr double CCZ4f = 0.75;" in attributes
 
 
@@ -191,12 +197,13 @@ def test_lapse_type_rejects_anything_but_its_members(value):
         exagrype.api.FOSOCCZ4Solver("SO", parameters={"CCZ4LapseType": value})
 
 
+@pytest.mark.parametrize("key", exagrype.api.FOCCZ4Solver.Switches)
 @pytest.mark.parametrize("value", [1.0, 2, -1, True, "1"])
-def test_switches_reject_anything_but_zero_and_one(value):
+def test_switches_reject_anything_but_zero_and_one(key, value):
     with pytest.raises(TypeError):
-        exagrype.api.FOCCZ4Solver("CCZ4", parameters={"CCZ4s": value})
+        exagrype.api.FOCCZ4Solver("CCZ4", parameters={key: value})
     with pytest.raises(TypeError):
-        exagrype.api.FOSOCCZ4Solver("SO", parameters={"CCZ4b": value})
+        exagrype.api.FOSOCCZ4Solver("SO", parameters={key: value})
 
 
 @pytest.mark.parametrize(

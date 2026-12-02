@@ -82,7 +82,10 @@ differently.
 Operations are counted in the assembly with all loops unrolled and both branches of each
 switch, a fused multiply-add as two. The times are the minimum over seven rounds on 4096
 random states, both versions in one process. `benchmarks/exagrype/ccz4-kernel-timing`
-measures the current kernels in the same way.
+measures the current kernels in the same way. A whole run of the gauge wave (rk4fd4, 27^3,
+t = 1.0, frozen shift, one thread, minimum CPU time of three alternating runs) takes 26 %
+less time with the first order (42.7 to 31.4 s) and 7 % less with the second order
+(48.3 to 44.8 s), whose reconstruction and compact stencils cost the same as before.
 
 - The results of all CCZ4 runs change at rounding level.
 - `CurvatureTerms.h` implements its routines in the header, against the convention that
@@ -110,5 +113,19 @@ measures the current kernels in the same way.
 - Gauge wave, 27^3, t = 0.1: the errors of the lapse are unchanged in all ten printed digits
   (rk4fd4 first order 2.7134185860e-06, second order 5.9653731765e-07, fv 6.5884531401e-03).
   The last snapshots differ by at most 1.1e-16, for states of magnitude 1.07.
+- Gauge wave, 81^3: the errors of the lapse are unchanged in all ten digits (rk4fd4 first
+  and second order, fv). The last snapshots of the first order and of fv differ by at most
+  6.1e-16, those of the second order by 2.3e-13, in Kex and Theta. This is the sensitivity
+  of the second-order formulation to rounding, not a change: the kernels of c0caa8d23,
+  rebuilt with -ffp-contract=off (same code, other rounding), differ from themselves by
+  4.5e-13 in the same entries (2.9e-14 at 27^3). The compact second derivatives of the
+  reconstructed derivatives pass noise on the scale of the grid on (rkfd4 ADR 0003).
+- The convergence study of the gauge wave (fv, rk1fd4 to rk4fd4, both formulations,
+  h = 1/9, 1/27, 1/81, by hand, as convergence-study.py needs /proc) reaches all expected
+  orders. The first-order errors equal the reference table of gauge-wave.py in all printed
+  digits.
+- Single black hole (integration-study.py with fv and rk4fd4, AMR 0 and 1, sequential, one
+  tree): both versions pass, and their last snapshots differ by at most 2.2e-16 on the same
+  mesh.
 - The C++ unit tests (`FlatSpacetimeTest`, `GammaDriverTest`, release and asserts) and the
   Python unit tests pass.
